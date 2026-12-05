@@ -44,7 +44,7 @@ class ChangelogParser
             $markdown = (string) file_get_contents($path);
         }
 
-        $currentVersion = (string) config('app.version', '2.5.0');
+        $currentVersion = (string) config('app.version', '2.5.1');
         $lines = preg_split('/\r\n|\r|\n/', $markdown) ?: [];
 
         $releases = [];

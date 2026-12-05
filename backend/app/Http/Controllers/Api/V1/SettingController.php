@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Models\User;
 use App\Support\ChangelogParser;
 use App\Support\SessionManager;
 use App\Support\SystemFeatures;
@@ -11,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
 class SettingController extends Controller
@@ -78,7 +80,7 @@ class SettingController extends Controller
         return response()->json([
             'company_name' => $companyName ?: null,
             'company_logo_url' => $companyLogoUrl,
-            'app_version' => config('app.version', '2.5.0'),
+            'app_version' => config('app.version', '2.5.1'),
             'features' => SystemFeatures::all(),
             'max_sessions' => SessionManager::MAX_ACTIVE_SESSIONS,
         ]);
@@ -90,7 +92,7 @@ class SettingController extends Controller
     public function getChangelog(): JsonResponse
     {
         return response()->json([
-            'current_version' => config('app.version', '2.5.0'),
+            'current_version' => config('app.version', '2.5.1'),
             'releases' => ChangelogParser::parse(),
         ]);
     }
@@ -167,7 +169,7 @@ class SettingController extends Controller
             'message' => 'تنظیمات برندینگ شرکت با موفقیت ذخیره شد.',
             'company_name' => Setting::get('company_name') ?: null,
             'company_logo_url' => $companyLogoUrl,
-            'app_version' => config('app.version', '2.5.0'),
+            'app_version' => config('app.version', '2.5.1'),
             'features' => SystemFeatures::all(),
             'max_sessions' => SessionManager::MAX_ACTIVE_SESSIONS,
         ]);
@@ -231,12 +233,24 @@ class SettingController extends Controller
         $migrateOutput = trim(Artisan::output());
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
-        Setting::set('app_version', config('app.version', '2.5.0'));
+        $allPermissions = Permission::where('guard_name', 'web')->get();
+        if ($allPermissions->isNotEmpty()) {
+            $admins = User::where('user_type', User::ROLE_ADMINISTRATOR)
+                ->orWhere('email', 'admin@crm.local')
+                ->get();
+            foreach ($admins as $adminUser) {
+                $adminUser->syncPermissions($allPermissions);
+            }
+        }
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        SystemFeatures::forgetCache();
+
+        Setting::set('app_version', config('app.version', '2.5.1'));
         Artisan::call('optimize:clear');
 
         return response()->json([
             'message' => 'ارتقای ساختار پایگاه داده (Zero Data Loss) و پاکسازی کش سامانه با موفقیت انجام شد.',
-            'version' => config('app.version', '2.5.0'),
+            'version' => config('app.version', '2.5.1'),
             'output' => $migrateOutput,
         ]);
     }

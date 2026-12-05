@@ -81,9 +81,30 @@ export default function App() {
             {/* Strictly Isolated Customer Portal Subtree (`/portal/*`) */}
             <Route path="/portal" element={<PortalProtectedRoute />}>
               <Route index element={<PortalDashboard />} />
-              <Route path="devices" element={<PortalDevices />} />
-              <Route path="tickets" element={<PortalTickets />} />
-              <Route path="tickets/:id" element={<PortalTicketDetail />} />
+              <Route
+                path="devices"
+                element={
+                  <PermissionRoute feature="parts">
+                    <PortalDevices />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="tickets"
+                element={
+                  <PermissionRoute feature="tickets">
+                    <PortalTickets />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="tickets/:id"
+                element={
+                  <PermissionRoute feature="tickets">
+                    <PortalTicketDetail />
+                  </PermissionRoute>
+                }
+              />
               <Route path="profile" element={<PortalProfile />} />
               <Route path="*" element={<Navigate to="/portal" replace />} />
             </Route>

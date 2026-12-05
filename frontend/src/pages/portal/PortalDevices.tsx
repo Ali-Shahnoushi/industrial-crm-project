@@ -12,6 +12,7 @@ import {
 import { PageHeader } from '../../components/ui/PageHeader'
 import { EmptyState, PageSkeleton } from '../../components/ui/Field'
 import { PortalCreateTicketModal } from '../../components/portal/PortalCreateTicketModal'
+import { useSystemConfig } from '../../hooks/useSystemConfig'
 import { portalApi } from '../../services/api'
 import { cx, dateFa, num, toman } from '../../utils/format'
 
@@ -30,6 +31,8 @@ const SERVICE_TYPE_FA: Record<string, string> = {
 
 export default function PortalDevices() {
   const nav = useNavigate()
+  const { isFeatureEnabled } = useSystemConfig()
+  const ticketsEnabled = isFeatureEnabled('tickets')
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [repairDeviceId, setRepairDeviceId] = useState<number | null>(null)
 
@@ -138,13 +141,15 @@ export default function PortalDevices() {
                       />
                     </button>
 
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-warning gap-1.5 text-xs font-extrabold"
-                      onClick={() => setRepairDeviceId(dev.id)}
-                    >
-                      <Wrench className="size-4" /> ثبت خرابی / درخواست تعمیر
-                    </button>
+                    {ticketsEnabled && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-warning gap-1.5 text-xs font-extrabold"
+                        onClick={() => setRepairDeviceId(dev.id)}
+                      >
+                        <Wrench className="size-4" /> ثبت خرابی / درخواست تعمیر
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -193,15 +198,17 @@ export default function PortalDevices() {
         </div>
       )}
 
-      <PortalCreateTicketModal
-        open={repairDeviceId !== null}
-        onClose={() => setRepairDeviceId(null)}
-        devices={devices}
-        departments={departments}
-        initialType="repair_request"
-        initialDeviceId={repairDeviceId}
-        onCreated={(id) => nav(`/portal/tickets/${id}`)}
-      />
+      {ticketsEnabled && (
+        <PortalCreateTicketModal
+          open={repairDeviceId !== null}
+          onClose={() => setRepairDeviceId(null)}
+          devices={devices}
+          departments={departments}
+          initialType="repair_request"
+          initialDeviceId={repairDeviceId}
+          onCreated={(id) => nav(`/portal/tickets/${id}`)}
+        />
+      )}
     </div>
   )
 }

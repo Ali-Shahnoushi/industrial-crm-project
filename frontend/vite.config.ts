@@ -24,7 +24,7 @@ const apiProxy = {
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version || '2.5.0'),
+    __APP_VERSION__: JSON.stringify(pkg.version || '2.5.1'),
   },
   server: { proxy: apiProxy, host: true, port: 5173 },
   preview: { proxy: apiProxy, host: true, port: 5173 },

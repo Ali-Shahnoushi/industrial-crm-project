@@ -20,12 +20,19 @@ import { PageSkeleton } from '../components/ui/Field'
 import { useAuthStore } from '../store/useAuthStore'
 import { useThemeStore } from '../store/useThemeStore'
 import { useSystemConfig } from '../hooks/useSystemConfig'
+import type { SystemFeatureKey } from '../types'
 import { cx } from '../utils/format'
 
-const PORTAL_NAV = [
+const PORTAL_NAV: Array<{
+  to: string
+  label: string
+  icon: typeof LayoutDashboard
+  end?: boolean
+  feature?: SystemFeatureKey
+}> = [
   { to: '/portal', label: 'پیشخوان پروژه من', icon: LayoutDashboard, end: true },
-  { to: '/portal/devices', label: 'دستگاه‌ها و گارانتی', icon: Cpu },
-  { to: '/portal/tickets', label: 'تیکت‌ها و درخواست تعمیر', icon: LifeBuoy },
+  { to: '/portal/devices', label: 'دستگاه‌ها و گارانتی', icon: Cpu, feature: 'parts' },
+  { to: '/portal/tickets', label: 'تیکت‌ها و درخواست تعمیر', icon: LifeBuoy, feature: 'tickets' },
   { to: '/portal/profile', label: 'اطلاعات کاربری و رمز عبور', icon: User },
 ]
 
@@ -62,6 +69,7 @@ function CustomerPortalLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const dark = theme === 'nikan-dark'
+  const visibleNav = PORTAL_NAV.filter((item) => !item.feature || isFeatureEnabled(item.feature))
 
   const handleLogout = async () => {
     await logout()
@@ -116,7 +124,7 @@ function CustomerPortalLayout() {
 
           {/* Desktop Navigation */}
           <nav className="hidden lg:flex items-center gap-1">
-            {PORTAL_NAV.map((item) => {
+            {visibleNav.map((item) => {
               const Icon = item.icon
               return (
                 <NavLink
@@ -171,7 +179,7 @@ function CustomerPortalLayout() {
         {/* Mobile Nav Drawer */}
         {mobileOpen && (
           <div className="border-t border-base-200 bg-base-100 px-4 py-3 space-y-1 lg:hidden">
-            {PORTAL_NAV.map((item) => {
+            {visibleNav.map((item) => {
               const Icon = item.icon
               return (
                 <NavLink

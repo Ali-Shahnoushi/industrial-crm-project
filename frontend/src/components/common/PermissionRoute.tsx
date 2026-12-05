@@ -13,7 +13,9 @@ interface PermissionRouteProps {
 }
 
 function FeatureDisabledNotice() {
+  const user = useAuthStore((s) => s.user)
   const isAdministrator = useAuthStore((s) => s.isAdministrator)()
+  const isPortalUser = Boolean(user?.is_customer_portal || user?.user_type === 'customer')
 
   return (
     <div className="mx-auto max-w-lg py-16">
@@ -28,10 +30,10 @@ function FeatureDisabledNotice() {
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-          <Link to="/" className="btn btn-sm btn-ghost">
-            بازگشت به داشبورد
+          <Link to={isPortalUser ? '/portal' : '/'} className="btn btn-sm btn-ghost">
+            {isPortalUser ? 'بازگشت به پیشخوان' : 'بازگشت به داشبورد'}
           </Link>
-          {isAdministrator && (
+          {isAdministrator && !isPortalUser && (
             <Link to="/settings/system" className="btn btn-sm btn-primary gap-1.5">
               <Settings className="size-4" />
               مدیریت امکانات سیستم

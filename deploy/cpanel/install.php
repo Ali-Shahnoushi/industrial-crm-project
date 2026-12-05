@@ -388,6 +388,7 @@ ENV;
             'password' => Illuminate\Support\Facades\Hash::make($adminPassword),
             'user_type' => 'administrator', 'customer_scope' => 'all', 'is_active' => true])->save();
         $admin->syncPermissions(Spatie\Permission\Models\Permission::all());
+        App\Models\Setting::set('app_version', (string) config('app.version', '2.5.1'));
     });
     $installerStage = 'finalize';
     // Keep pending=true until the durable lock exists, allowing a safe retry after failure.

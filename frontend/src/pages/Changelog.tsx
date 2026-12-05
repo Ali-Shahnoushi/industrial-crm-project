@@ -58,6 +58,7 @@ export default function Changelog({ standalone = false }: { standalone?: boolean
   })
 
   const releases = data?.releases ?? []
+  const hasExplicitCurrent = releases.some((r) => r.is_current)
   const currentVersion = data?.current_version || appVersion
   const isPortalUser = Boolean(user?.is_customer_portal || user?.user_type === 'customer')
 
@@ -117,7 +118,7 @@ export default function Changelog({ standalone = false }: { standalone?: boolean
       ) : (
         <div className="relative space-y-6 before:absolute before:top-4 before:bottom-4 before:right-5 before:w-0.5 before:bg-gradient-to-b before:from-primary before:via-base-300 before:to-transparent">
           {releases.map((release, index) => {
-            const isCurrent = release.is_current || index === 0
+            const isCurrent = hasExplicitCurrent ? release.is_current : index === 0
             return (
               <article key={release.version} className="relative pe-0 ps-0 pr-14">
                 {/* Timeline node */}
