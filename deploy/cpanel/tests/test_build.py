@@ -63,6 +63,7 @@ class BuildTest(unittest.TestCase):
             (self.root/'frontend'/name).mkdir(parents=True)
         for name in ['index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json', 'vite.config.ts', 'src/main.ts']:
             (self.root/'frontend'/name).write_text('{}')
+        (self.root/'CHANGELOG.md').write_text('# Changelog\n\n## [2.5.0] — ۱۴۰۵/۰۹/۰۴ (2026-11-25)\n- item\n')
         # Deliberately seed data that must NEVER enter release artifacts.
         for name in ['.env', '.env.backup', 'auth.json', 'storage/logs/private.log', 'database/database.sqlite', 'public/storage/customer.txt', 'vendor/old.txt', 'bootstrap/cache/config.php']:
             p = self.root/'backend'/name
@@ -96,6 +97,7 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(before, self.snapshot())
         with zipfile.ZipFile(self.out/'cpanel-private.zip') as z:
             self.assertIn('vendor/autoload.php', z.namelist())
+            self.assertIn('CHANGELOG.md', z.namelist())
             self.assertNotIn('.env', z.namelist())
             self.assertNotIn('bootstrap/cache/packages.php', z.namelist())
             self.assertNotIn('database/database.sqlite', z.namelist())

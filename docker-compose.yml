@@ -25,6 +25,7 @@ services:
       SESSION_DRIVER: file
     volumes:
       - ./backend:/var/www/html
+      - ./CHANGELOG.md:/var/www/CHANGELOG.md:ro
     depends_on:
       postgres:
         condition: service_healthy
