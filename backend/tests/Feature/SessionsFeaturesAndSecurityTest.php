@@ -383,9 +383,105 @@ class SessionsFeaturesAndSecurityTest extends TestCase
         $releases = $res->json('releases');
         $this->assertIsArray($releases);
         $this->assertNotEmpty($releases);
-        $this->assertSame('2.5.0', $releases[0]['version']);
-        $this->assertSame('۱۴۰۵/۰۹/۰۴', $releases[0]['jalali_date']);
+        $this->assertSame('2.5.1', $releases[0]['version']);
+        $this->assertSame('۱۴۰۵/۰۹/۱۴', $releases[0]['jalali_date']);
         $this->assertTrue($releases[0]['is_current']);
         $this->assertNotEmpty($releases[0]['sections']);
+    }
+
+    public function test_admin_shorthand_login_and_revoke_other_sessions_endpoint(): void
+    {
+        $loginRes = $this->postJson('/api/v1/auth/login', [
+            'login' => 'admin',
+            'password' => 'Admin@123456',
+        ])->assertOk();
+
+        $currentPlainToken = $loginRes->json('token');
+        $this->assertNotEmpty($currentPlainToken);
+
+        $admin = User::where('email', 'admin@crm.local')->firstOrFail();
+        $admin->createToken('second-device');
+        $admin->createToken('third-device');
+        $this->assertSame(3, $admin->tokens()->count());
+
+        $this->withHeader('Authorization', 'Bearer ' . $currentPlainToken)
+            ->deleteJson('/api/v1/auth/sessions/others')
+            ->assertOk()
+            ->assertJsonPath('revoked_count', 2);
+
+        $this->assertSame(1, $admin->tokens()->count());
+
+        Auth::forgetGuards();
+        $this->withHeader('Authorization', 'Bearer ' . $currentPlainToken)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk();
+    }
+
+    public function test_customer_portal_enforces_parts_and_tickets_feature_flags_and_blocks_staff_user_mutation(): void
+    {
+        $admin = User::where('email', 'admin@crm.local')->firstOrFail();
+
+        $customer = Customer::create([
+            'created_by_user_id' => $admin->id,
+            'customer_type' => 'effective',
+            'type' => 'company',
+            'company_name' => 'شرکت پرتال تست',
+            'mobile' => '09127776655',
+            'portal_enabled' => true,
+        ]);
+
+        $portalUser = User::create([
+            'name' => 'پرتال شرکت تست',
+            'email' => 'portal.test@crm.local',
+            'phone' => '09127776655',
+            'password' => Hash::make('Portal@123456'),
+            'user_type' => User::ROLE_CUSTOMER,
+            'customer_id' => $customer->id,
+            'customer_scope' => User::SCOPE_OWN,
+            'is_active' => true,
+        ]);
+
+        // Staff user CRUD endpoints must reject customer portal accounts
+        Sanctum::actingAs($admin);
+        $this->putJson("/api/v1/users/{$portalUser->id}", [
+            'user_type' => User::ROLE_SALESPERSON,
+        ])->assertStatus(422);
+
+        $this->deleteJson("/api/v1/users/{$portalUser->id}")->assertStatus(422);
+
+        // Disable `tickets` and `parts` while keeping `customer_portal` enabled
+        $this->putJson('/api/v1/settings/features', [
+            'features' => [
+                'parts' => false,
+                'tickets' => false,
+                'customer_portal' => true,
+            ],
+        ])->assertOk();
+
+        Auth::forgetGuards();
+        Sanctum::actingAs($portalUser);
+
+        $this->getJson('/api/v1/portal/devices')
+            ->assertStatus(403)
+            ->assertJsonPath('code', 'FEATURE_DISABLED')
+            ->assertJsonPath('feature', 'parts');
+
+        $this->getJson('/api/v1/portal/tickets')
+            ->assertStatus(403)
+            ->assertJsonPath('code', 'FEATURE_DISABLED')
+            ->assertJsonPath('feature', 'tickets');
+
+        $this->postJson('/api/v1/portal/tickets', [
+            'subject' => 'تست تیکت غیرفعال',
+            'body' => 'نباید ثبت شود',
+        ])->assertStatus(403)
+            ->assertJsonPath('code', 'FEATURE_DISABLED');
+
+        $this->getJson('/api/v1/portal/overview')
+            ->assertOk()
+            ->assertJsonPath('stats.devices_count', 0)
+            ->assertJsonPath('stats.open_tickets_count', 0)
+            ->assertJsonCount(0, 'devices')
+            ->assertJsonCount(0, 'recent_tickets');
     }
 }

@@ -123,6 +123,7 @@ class UserController extends Controller
     public function show(User $user): JsonResponse
     {
         $this->authorizePermission('users.manage');
+        $this->ensureStaffTarget($user);
 
         $callingUser = auth()->user();
         if ($user->isAdministrator() && (!$callingUser || !$callingUser->isAdministrator())) {
@@ -151,6 +152,7 @@ class UserController extends Controller
             'permissions' => 'nullable|array',
             'permissions.*' => 'string|exists:permissions,name',
             'user_type' => 'nullable|in:administrator,manager,salesperson,installer',
+            'role' => 'nullable|in:administrator,manager,salesperson,installer',
             'customer_scope' => 'nullable|in:own,selected,all',
             'granted_staff_ids' => 'nullable|array',
             'granted_staff_ids.*' => 'integer|exists:users,id',
@@ -239,6 +241,13 @@ class UserController extends Controller
         return (int) $user->id === 1 || $user->email === 'admin@crm.local';
     }
 
+    protected function ensureStaffTarget(User $target): void
+    {
+        if ($target->isCustomerPortalUser()) {
+            abort(422, 'حساب‌های پورتال مشتریان از بخش پرونده همان مشتری مدیریت می‌شوند، نه از فهرست کارمندان.');
+        }
+    }
+
     protected function ensureCanMutateTarget(?User $callingUser, User $target): void
     {
         if (!$callingUser) {
@@ -261,6 +270,7 @@ class UserController extends Controller
     public function update(Request $request, User $user): JsonResponse
     {
         $this->authorizePermission('users.manage');
+        $this->ensureStaffTarget($user);
 
         /** @var User|null $callingUser */
         $callingUser = auth()->user();
@@ -437,6 +447,7 @@ class UserController extends Controller
     public function destroy(User $user): JsonResponse
     {
         $this->authorizePermission('users.manage');
+        $this->ensureStaffTarget($user);
 
         /** @var User|null $callingUser */
         $callingUser = auth()->user();
@@ -477,6 +488,7 @@ class UserController extends Controller
     public function updatePermissions(Request $request, User $user): JsonResponse
     {
         $this->authorizePermission('users.manage');
+        $this->ensureStaffTarget($user);
 
         /** @var User|null $callingUser */
         $callingUser = auth()->user();
@@ -710,6 +722,7 @@ class UserController extends Controller
     public function toggleActive(User $user): JsonResponse
     {
         $this->authorizePermission('users.manage');
+        $this->ensureStaffTarget($user);
 
         /** @var User|null $callingUser */
         $callingUser = auth()->user();
@@ -789,10 +802,13 @@ class UserController extends Controller
             return;
         }
 
-        $cleanStaffIds = array_values(array_unique(array_filter(
+        $rawStaffIds = array_values(array_unique(array_filter(
             array_map('intval', $staffIds),
             fn (int $id) => $id > 0 && $id !== (int) $user->id
         )));
+        $cleanStaffIds = empty($rawStaffIds)
+            ? []
+            : User::staffOnly()->whereIn('id', $rawStaffIds)->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
 
         $cleanCustomerIds = array_values(array_unique(array_filter(
             array_map('intval', $customerIds),

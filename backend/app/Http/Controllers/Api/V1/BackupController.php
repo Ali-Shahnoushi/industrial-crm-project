@@ -75,7 +75,7 @@ class BackupController extends Controller
         $payload = [
             'metadata' => [
                 'system' => 'Industrial Equipment CRM',
-                'version' => config('app.version', '2.5.0'),
+                'version' => config('app.version', '2.5.1'),
                 'exported_at' => Carbon::now()->toIso8601String(),
                 'total_customers' => $customers->count(),
                 'total_devices' => $customers->sum(fn ($c) => $c->customerParts->count()),

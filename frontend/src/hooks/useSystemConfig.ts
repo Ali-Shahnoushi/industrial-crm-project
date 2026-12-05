@@ -26,7 +26,7 @@ export function useSystemConfig() {
 
   const appVersion =
     companySettings?.app_version ||
-    (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.5.0')
+    (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.5.1')
 
   const isFeatureEnabled = (key: SystemFeatureKey): boolean => {
     return features[key] !== false

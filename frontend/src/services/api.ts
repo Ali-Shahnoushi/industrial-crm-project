@@ -111,6 +111,12 @@ export const authApi = {
     )
     return data
   },
+  revokeOtherSessions: async () => {
+    const { data } = await http.delete<{ message: string; revoked_count: number }>(
+      '/auth/sessions/others',
+    )
+    return data
+  },
   me: async () => {
     const { data } = await http.get<{ user: any }>('/auth/me')
     data.user.id = String(data.user.id)
