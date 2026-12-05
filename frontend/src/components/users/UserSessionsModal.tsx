@@ -76,6 +76,7 @@ export function UserSessionsModal({
 
   const sessions = data?.sessions ?? []
   const maxSessions = data?.max_sessions ?? 3
+  const otherSessionsCount = sessions.filter((s) => !s.is_current).length
 
   const revokeOneMutation = useMutation({
     mutationFn: async (tokenId: number) => {
@@ -125,6 +126,19 @@ export function UserSessionsModal({
     },
   })
 
+  const revokeOthersMutation = useMutation({
+    mutationFn: async () => {
+      return authApi.revokeOtherSessions()
+    },
+    onSuccess: (res) => {
+      toast.success(res.message)
+      qc.invalidateQueries({ queryKey })
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || 'خطا در خروج از سایر دستگاه‌ها')
+    },
+  })
+
   const title = selfMode
     ? 'نشست‌ها و دستگاه‌های فعال من'
     : `نشست‌های فعال کاربر «${targetUser?.name ?? ''}»`
@@ -147,6 +161,20 @@ export function UserSessionsModal({
               >
                 <LogOut className="size-4" />
                 خروج اجباری از همه دستگاه‌ها ({num(sessions.length)})
+              </button>
+            ) : selfMode && otherSessionsCount > 0 ? (
+              <button
+                type="button"
+                className="btn btn-sm btn-error btn-outline gap-1.5"
+                disabled={revokeOthersMutation.isPending}
+                onClick={() => revokeOthersMutation.mutate()}
+              >
+                {revokeOthersMutation.isPending ? (
+                  <span className="loading loading-spinner loading-xs" />
+                ) : (
+                  <LogOut className="size-4" />
+                )}
+                خروج از سایر دستگاه‌ها ({num(otherSessionsCount)})
               </button>
             ) : (
               <span />

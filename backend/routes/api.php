@@ -31,6 +31,7 @@ Route::prefix('v1')->group(function () {
         Route::match(['put', 'post'], '/auth/me', [AuthController::class, 'updateProfile']);
         Route::match(['put', 'post'], '/auth/profile', [AuthController::class, 'updateProfile']);
         Route::get('/auth/sessions', [AuthController::class, 'mySessions']);
+        Route::delete('/auth/sessions/others', [AuthController::class, 'revokeOtherSessions']);
         Route::delete('/auth/sessions/{tokenId}', [AuthController::class, 'revokeMySession'])->whereNumber('tokenId');
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
@@ -39,11 +40,13 @@ Route::prefix('v1')->group(function () {
         // ─────────────────────────────────────────────────────────────────────
         Route::prefix('portal')->middleware(['feature:customer_portal', 'portal.customer'])->group(function () {
             Route::get('/overview', [CustomerPortalController::class, 'overview']);
-            Route::get('/devices', [CustomerPortalController::class, 'devices']);
-            Route::get('/tickets', [CustomerPortalController::class, 'tickets']);
-            Route::post('/tickets', [CustomerPortalController::class, 'createTicket'])->middleware('throttle:20,1');
-            Route::get('/tickets/{ticket}', [CustomerPortalController::class, 'showTicket'])->whereNumber('ticket');
-            Route::post('/tickets/{ticket}/messages', [CustomerPortalController::class, 'replyTicket'])->whereNumber('ticket')->middleware('throttle:30,1');
+            Route::get('/devices', [CustomerPortalController::class, 'devices'])->middleware('feature:parts');
+            Route::middleware('feature:tickets')->group(function () {
+                Route::get('/tickets', [CustomerPortalController::class, 'tickets']);
+                Route::post('/tickets', [CustomerPortalController::class, 'createTicket'])->middleware('throttle:20,1');
+                Route::get('/tickets/{ticket}', [CustomerPortalController::class, 'showTicket'])->whereNumber('ticket');
+                Route::post('/tickets/{ticket}/messages', [CustomerPortalController::class, 'replyTicket'])->whereNumber('ticket')->middleware('throttle:30,1');
+            });
         });
 
         // ─────────────────────────────────────────────────────────────────────

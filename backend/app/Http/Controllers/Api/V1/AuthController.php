@@ -202,9 +202,14 @@ class AuthController extends Controller
 
         $normalizedLogin = trim((string) $this->normalizeDigits($validated['login']));
         $normalizedPassword = (string) $this->normalizeDigits($validated['password']);
-        $loginField = filter_var($normalizedLogin, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
 
-        $user = User::where($loginField, $normalizedLogin)->first();
+        if (strtolower($normalizedLogin) === 'admin') {
+            $user = User::where('email', 'admin@crm.local')->first()
+                ?? User::where('user_type', User::ROLE_ADMINISTRATOR)->orderBy('id')->first();
+        } else {
+            $loginField = filter_var($normalizedLogin, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
+            $user = User::where($loginField, $normalizedLogin)->first();
+        }
 
         $passwordMatches = $user && (
             Hash::check($validated['password'], $user->password) ||
@@ -388,6 +393,30 @@ class AuthController extends Controller
         ]);
 
         return $isCurrent ? $response->withCookie(cookie()->forget('crm_token', '/')) : $response;
+    }
+
+    /**
+     * Revoke all of the authenticated user's OTHER active sessions while keeping the current session alive.
+     */
+    public function revokeOtherSessions(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $currentToken = $user->currentAccessToken();
+        $currentTokenId = $currentToken instanceof PersonalAccessToken ? (int) $currentToken->id : null;
+
+        $query = $user->tokens();
+        if ($currentTokenId !== null) {
+            $query->where('id', '!=', $currentTokenId);
+        }
+        $revokedCount = (int) $query->delete();
+
+        return response()->json([
+            'message' => $revokedCount > 0
+                ? "خروج از سایر دستگاه‌ها ({$revokedCount} نشست) با موفقیت انجام شد."
+                : 'نشست فعال دیگری به جز دستگاه فعلی وجود نداشت.',
+            'revoked_count' => $revokedCount,
+        ]);
     }
 
     /**

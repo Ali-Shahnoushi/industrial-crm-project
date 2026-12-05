@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Models\TicketDepartment;
 use App\Models\User;
 use App\Services\Tickets\TicketAssignmentService;
+use App\Support\SystemFeatures;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -111,40 +112,52 @@ class CustomerPortalController extends Controller
     public function overview(Request $request): JsonResponse
     {
         $customer = $this->resolvePortalCustomer($request);
+        $partsEnabled = SystemFeatures::isEnabled('parts');
+        $ticketsEnabled = SystemFeatures::isEnabled('tickets');
 
-        $customerParts = $customer->customerParts()
-            ->with([
-                'part:id,name,code,unit,periodic_service_months,description',
-                'serviceHistories' => fn ($q) => $q->latest('service_date')->with('performedBy:id,name'),
-            ])
-            ->latest()
-            ->get();
+        $customerParts = $partsEnabled
+            ? $customer->customerParts()
+                ->with([
+                    'part:id,name,code,unit,periodic_service_months,description',
+                    'serviceHistories' => fn ($q) => $q->latest('service_date')->with('performedBy:id,name'),
+                ])
+                ->latest()
+                ->get()
+            : collect();
 
-        $openTicketCountsByDevice = Ticket::where('customer_id', $customer->id)
-            ->whereNotNull('customer_part_id')
-            ->whereIn('status', Ticket::ACTIVE_LOAD_STATUSES)
-            ->selectRaw('customer_part_id, COUNT(*) as cnt')
-            ->groupBy('customer_part_id')
-            ->pluck('cnt', 'customer_part_id')
-            ->all();
+        $openTicketCountsByDevice = ($partsEnabled && $ticketsEnabled)
+            ? Ticket::where('customer_id', $customer->id)
+                ->whereNotNull('customer_part_id')
+                ->whereIn('status', Ticket::ACTIVE_LOAD_STATUSES)
+                ->selectRaw('customer_part_id, COUNT(*) as cnt')
+                ->groupBy('customer_part_id')
+                ->pluck('cnt', 'customer_part_id')
+                ->all()
+            : [];
 
-        $devices = $customerParts->map(fn (CustomerPart $cp) => $this->formatPortalDevice($cp, $openTicketCountsByDevice))->values();
+        $devices = $partsEnabled
+            ? $customerParts->map(fn (CustomerPart $cp) => $this->formatPortalDevice($cp, $openTicketCountsByDevice))->values()
+            : collect();
 
-        $recentTickets = Ticket::where('customer_id', $customer->id)
-            ->with([
-                'department:id,name',
-                'assignee:id,name,user_type,avatar',
-                'customerPart.part:id,name,code',
-            ])
-            ->orderByDesc('last_reply_at')
-            ->orderByDesc('id')
-            ->limit(6)
-            ->get();
+        $recentTickets = $ticketsEnabled
+            ? Ticket::where('customer_id', $customer->id)
+                ->with([
+                    'department:id,name',
+                    'assignee:id,name,user_type,avatar',
+                    'customerPart.part:id,name,code',
+                ])
+                ->orderByDesc('last_reply_at')
+                ->orderByDesc('id')
+                ->limit(6)
+                ->get()
+            : collect();
 
-        $departments = TicketDepartment::where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get(['id', 'name', 'description', 'is_default_repair']);
+        $departments = $ticketsEnabled
+            ? TicketDepartment::where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get(['id', 'name', 'description', 'is_default_repair'])
+            : collect();
 
         return response()->json([
             'customer' => [
@@ -166,10 +179,14 @@ class CustomerPortalController extends Controller
             'sales_team' => $this->buildSalesTeamPayload($customer),
             'stats' => [
                 'devices_count' => $devices->count(),
-                'total_devices_qty' => (int) $customerParts->sum('quantity'),
+                'total_devices_qty' => $partsEnabled ? (int) $customerParts->sum('quantity') : 0,
                 'active_warranty_count' => $devices->where('is_under_warranty', true)->count(),
-                'open_tickets_count' => Ticket::where('customer_id', $customer->id)->whereIn('status', Ticket::ACTIVE_LOAD_STATUSES)->count(),
-                'answered_tickets_count' => Ticket::where('customer_id', $customer->id)->where('status', Ticket::STATUS_ANSWERED)->count(),
+                'open_tickets_count' => $ticketsEnabled
+                    ? Ticket::where('customer_id', $customer->id)->whereIn('status', Ticket::ACTIVE_LOAD_STATUSES)->count()
+                    : 0,
+                'answered_tickets_count' => $ticketsEnabled
+                    ? Ticket::where('customer_id', $customer->id)->where('status', Ticket::STATUS_ANSWERED)->count()
+                    : 0,
             ],
             'devices' => $devices,
             'departments' => $departments,

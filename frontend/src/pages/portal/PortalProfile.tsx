@@ -2,10 +2,11 @@ import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Lock, Save } from 'lucide-react'
+import { Lock, MonitorSmartphone, Save } from 'lucide-react'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Field } from '../../components/ui/Field'
 import { PasswordRulesTooltip } from '../../components/ui/PasswordRulesTooltip'
+import { UserSessionsModal } from '../../components/users/UserSessionsModal'
 import { authApi } from '../../services/api'
 import { useAuthStore } from '../../store/useAuthStore'
 import { digits, toEnDigits } from '../../utils/format'
@@ -18,6 +19,7 @@ export default function PortalProfile() {
 
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
+  const [sessionsOpen, setSessionsOpen] = useState(false)
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -62,6 +64,16 @@ export default function PortalProfile() {
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader
         title="اطلاعات حساب و تغییر رمز عبور"
+        actions={
+          <button
+            type="button"
+            onClick={() => setSessionsOpen(true)}
+            className="btn btn-sm btn-outline gap-1.5"
+          >
+            <MonitorSmartphone className="size-4 text-primary" />
+            نشست‌ها و دستگاه‌های فعال من
+          </button>
+        }
       />
 
       <div className="rounded-2xl border border-base-200 bg-base-100 p-6 shadow-xs space-y-5">
@@ -121,6 +133,12 @@ export default function PortalProfile() {
           </button>
         </form>
       </div>
+
+      <UserSessionsModal
+        open={sessionsOpen}
+        onClose={() => setSessionsOpen(false)}
+        selfMode
+      />
     </div>
   )
 }

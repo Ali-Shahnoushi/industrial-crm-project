@@ -3,7 +3,7 @@
  * ═════════════════════════════════════════════════════════════════════
  *  🔄 Industrial CRM — به‌روزرسانی هوشمند دیتابیس بدون نیاز به SSH
  *
- *  این فایل برای به‌روزرسانی امن دیتابیس به نسخه ۲.۰.۰ در cPanel طراحی شده است.
+ *  این فایل برای به‌روزرسانی امن دیتابیس به نسخه ۲.۵.۱ در cPanel طراحی شده است.
  *  امنیت: دسترسی فقط با داشتن APP_KEY فایل .env سرور یا رمز عبور مدیر سیستم امکان‌پذیر است.
  * ═════════════════════════════════════════════════════════════════════
  */
@@ -23,7 +23,7 @@ function e(string $s): string {
     return htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 }
 
-function renderCard(string $title, string $body, string $badge = 'نسخه ۲.۴.۰'): string
+function renderCard(string $title, string $body, string $badge = 'نسخه ۲.۵.۱'): string
 {
     return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -166,8 +166,14 @@ if ($authSecret !== '') {
     if (hash_equals($serverAppKey, $authSecret) || hash_equals(str_replace('base64:', '', $serverAppKey), $authSecret)) {
         $isAuthorized = true;
     } else {
-        // ۲. یا تطابق با رمز عبور کاربر مدیر ارشد در دیتابیس (سازگار با دیتابیس‌های v1.x قبل از ایجاد ستون user_type)
+        // ۲. یا تطابق با رمز عبور کاربر مدیر ارشد در دیتابیس (سازگار با دیتابیس‌های v1.x و ارقام فارسی/عربی)
         try {
+            $normalizedSecret = strtr($authSecret, [
+                '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+                '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+                '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+                '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+            ]);
             $hasUserType = \Illuminate\Support\Facades\Schema::hasColumn('users', 'user_type');
             $candidates = $hasUserType
                 ? \App\Models\User::where('user_type', 'administrator')
@@ -177,7 +183,8 @@ if ($authSecret !== '') {
                 : \App\Models\User::orderBy('id')->limit(10)->get();
 
             foreach ($candidates as $candidate) {
-                if (\Illuminate\Support\Facades\Hash::check($authSecret, $candidate->password)) {
+                if (\Illuminate\Support\Facades\Hash::check($authSecret, $candidate->password)
+                    || ($normalizedSecret !== $authSecret && \Illuminate\Support\Facades\Hash::check($normalizedSecret, $candidate->password))) {
                     $isAuthorized = true;
                     break;
                 }
@@ -212,7 +219,7 @@ if ($requestMethod !== 'POST' || !$isAuthorized) {
     }
 
     $body = $authError
-        . '<div class="note">این ابزار تغییرات دیتابیس نسخه ۲.۴.۰ (جداول فروش و فاکتورها، مجوزهای فروش، قیمت واحد دستگاه و بک‌فیل فروش‌های قدیمی، به‌همراه تغییرات نسخه‌های قبل) را بدون از دست رفتن داده‌های قبلی بر روی دیتابیس اعمال می‌کند.</div>'
+        . '<div class="note">این ابزار تغییرات دیتابیس نسخه ۲.۵.۱ (نشست‌های فعال و کنترل دستگاه‌ها، سوییچ ماژول‌ها، جداول فروش و فاکتورها، تیکتینگ، پورتال مشتری و ۲۱ مجوز سیستمی، به‌همراه تغییرات نسخه‌های قبل) را بدون از دست رفتن داده‌های قبلی بر روی دیتابیس اعمال می‌کند.</div>'
         . $dbStatusHtml
         . '<form method="post" style="margin-top:20px">'
         . '<label for="secret">کلید امنیتی (APP_KEY موجود در .env یا رمز عبور مدیر سیستم):</label>'
@@ -253,10 +260,18 @@ try {
             $admin->user_type = 'administrator';
             $admin->save();
             if (class_exists(\Spatie\Permission\Models\Permission::class)) {
+                app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
                 $allPerms = \Spatie\Permission\Models\Permission::all();
                 $admin->syncPermissions($allPerms);
+                app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
                 $migrationLog .= "\nمدیر ارشد و مجوزهای سیستمی با موفقیت همگام‌سازی شدند.";
             }
+        }
+        if (class_exists(\App\Models\Setting::class)) {
+            \App\Models\Setting::set('app_version', (string) config('app.version', '2.5.1'));
+        }
+        if (class_exists(\App\Support\SystemFeatures::class)) {
+            \App\Support\SystemFeatures::forgetCache();
         }
 
         // ۴. انتقال شناسه‌های ثبت‌کننده مشتریان از نسخه قبلی (created_by به created_by_user_id)
@@ -295,7 +310,7 @@ $selfDeleted = @unlink(__FILE__);
 
 $appUrl = (string)envValue($envPath, 'APP_URL') ?: '/';
 
-$body = '<div class="succ">🎉 <b>به‌روزرسانی با موفقیت کامل شد!</b><br>دیتابیس سامانه و تمام جداول به نسخه ۲.۴.۰ ارتقا یافتند و داده‌های پیشین حفظ شدند.</div>'
+$body = '<div class="succ">🎉 <b>به‌روزرسانی با موفقیت کامل شد!</b><br>دیتابیس سامانه و تمام جداول به نسخه ۲.۵.۱ ارتقا یافتند و داده‌های پیشین حفظ شدند.</div>'
     . '<h3 style="margin-top:20px;color:#cbd5e1;font-size:14px">گزارش عملیات انجام‌شده:</h3>'
     . '<pre>' . e(trim($migrationLog)) . '</pre>'
     . '<div class="note">'

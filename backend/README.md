@@ -1,4 +1,4 @@
-# ⚙️ هسته سرویس‌های بک‌اند سامانه مدیریت مشتریان و دستگاه‌های صنعتی (Laravel 11 API)
+# ⚙️ هسته سرویس‌های بک‌اند سامانه مدیریت مشتریان و دستگاه‌های صنعتی (Laravel 11 API — نسخه ۲.۵.۱)
 
 سرویس بک‌اند پروژه Industrial CRM توسعه‌داده‌شده با فریم‌ورک **Laravel 11** و **PHP 8.4**، ارائه دهنده APIهای RESTful امن، احراز هویت توکن‌محور Sanctum، سیستم کنترل دسترسی چندسطحی (RBAC v2)، موتور پیشرفته پشتیبان‌گیری، مدیریت انبار و گردش موجودی دستگاه‌ها، خروجی‌های استاندارد اکسل و CSV با تاریخ هجری شمسی، و اتصال به وب‌سرویس ملی‌پیامک.
 
@@ -115,6 +115,7 @@ app/
 │       ├── AuthenticateFromCookie.php
 │       ├── EnsureActiveUser.php
 │       ├── EnsureCustomerPortalUser.php
+│       ├── EnsureFeatureEnabled.php
 │       ├── EnsureStaffUser.php
 │       └── SecurityHeadersAndLockdown.php
 ├── Models/                      # مدل‌های Eloquent
@@ -139,7 +140,10 @@ app/
 │   ├── Sms/MelipayamakService.php    # وب‌سرویس پترن و خدماتی ملی‌پیامک
 │   └── Tickets/TicketAssignmentService.php # تخصیص خودکار کارشناس تیکت
 └── Support/
-    └── JalaliDate.php           # مبدل دقیق و خالص تقویم میلادی به هجری شمسی
+    ├── ChangelogParser.php      # پارسر ساختاریافته CHANGELOG.md با تاریخ شمسی
+    ├── JalaliDate.php           # مبدل دقیق و خالص تقویم میلادی به هجری شمسی
+    ├── SessionManager.php       # مدیریت نشست‌های فعال، متادیتای دستگاه و سقف ۳ دستگاه
+    └── SystemFeatures.php       # مدیریت کش‌شده سوییچ ماژول‌های سامانه
 ```
 
 ---
@@ -153,6 +157,9 @@ app/
 - `PUT /api/v1/users/{id}/permissions` — تخصیص مستقیم مجوزهای چک‌باکسی.
 - `PATCH /api/v1/users/{id}/toggle-active` — فعال/غیرفعال‌سازی سریع کاربر.
 - `POST /api/v1/auth/otp/send` و `POST /api/v1/auth/otp/verify` — ورود با رمز یکبارمصرف پیامکی.
+- `POST /api/v1/auth/sessions/resolve-limit` — حل چالش سقف ۳ دستگاه هم‌زمان در زمان ورود.
+- `GET /api/v1/auth/sessions`، `DELETE /api/v1/auth/sessions/{tokenId}` و `DELETE /api/v1/auth/sessions/others` — مشاهده و خاتمه نشست‌های فعال کاربر جاری.
+- `GET /api/v1/users/{id}/sessions`، `DELETE /api/v1/users/{id}/sessions/{tokenId}` و `DELETE /api/v1/users/{id}/sessions` — مشاهده و خروج اجباری نشست‌های کاربران (نیاز به `users.sessions`).
 - `POST /api/v1/auth/logout` و `PUT /api/v1/auth/me` — خروج و به‌روزرسانی پروفایل.
 - `GET /api/v1/roles` و `GET /api/v1/permissions` — فهرست نقش‌ها و مجوزهای قابل تخصیص.
 - `GET /api/v1/dashboard/stats` — آمار داشبورد شامل خلاصه فروش.
@@ -205,6 +212,8 @@ app/
 - `GET/PUT /api/v1/settings/sms` — مشاهده و تنظیم پارامترهای وب‌سرویس ملی‌پیامک.
 - `GET/PUT /api/v1/settings/sales` — درصد مالیات پیش‌فرض فروش و الگوی پیامک فروش.
 - `GET /api/v1/settings/company` و `POST /api/v1/settings/company` — تنظیمات هویت شرکت و برندینگ.
+- `GET /api/v1/settings/features` و `PUT /api/v1/settings/features` — مشاهده و فعال/غیرفعال‌سازی ماژول‌های سامانه (ویژه مدیر ارشد).
+- `GET /api/v1/settings/changelog` — دریافت تایم‌لاین نسخه‌ها و تغییرات با تاریخ شمسی.
 - `POST /api/v1/settings/system/upgrade` — ارتقای خودکار ساختار دیتابیس و پاکسازی کش از پنل مدیریت.
 
 ---
@@ -229,8 +238,9 @@ php artisan test
    PASS  Tests\Feature\RbacAndCustomerVisibilityTest
    PASS  Tests\Feature\SalesAndInvoicesTest
    PASS  Tests\Feature\SecurityHardeningAndAdminLockdownTest
+   PASS  Tests\Feature\SessionsFeaturesAndSecurityTest
    PASS  Tests\Feature\TicketingDepartmentsAndRoutingTest
    PASS  Tests\Feature\WarehouseThresholdAndOwnerTransferTest
 
-   Tests: 44 passed (424 assertions)
+   Tests: 52 passed
 ```

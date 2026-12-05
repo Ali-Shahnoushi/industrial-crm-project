@@ -2,9 +2,9 @@ name: cPanel package
 on:
   push:
     branches: [main, master, disweb-production, v2.0.0-cpanel-update, v2.2.0-unified-master]
-    paths: ["backend/**", "frontend/**", "deploy/cpanel/**", ".github/workflows/cpanel.yml", "BLUEPRINT.md"]
+    paths: ["backend/**", "frontend/**", "deploy/cpanel/**", ".github/workflows/cpanel.yml", "BLUEPRINT.md", "CHANGELOG.md"]
   pull_request:
-    paths: ["backend/**", "frontend/**", "deploy/cpanel/**", ".github/workflows/cpanel.yml", "BLUEPRINT.md"]
+    paths: ["backend/**", "frontend/**", "deploy/cpanel/**", ".github/workflows/cpanel.yml", "BLUEPRINT.md", "CHANGELOG.md"]
   workflow_dispatch:
 
 permissions:
@@ -56,6 +56,7 @@ jobs:
           set +e
           TEST_APP="$(mktemp -d "${TMPDIR:-/tmp}/crm-phpunit.XXXXXXXX")"
           cp -R backend/. "$TEST_APP/"
+          cp CHANGELOG.md "$TEST_APP/CHANGELOG.md"
           mkdir -p "$TEST_APP/bootstrap/cache" "$TEST_APP/storage/app/private" "$TEST_APP/storage/app/public" \
             "$TEST_APP/storage/framework/cache/data" "$TEST_APP/storage/framework/sessions" \
             "$TEST_APP/storage/framework/views" "$TEST_APP/storage/logs"
@@ -214,7 +215,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="latest-cpanel"
-          TITLE="آخرین بسته‌های آماده نصب در cPanel (ساخت خودکار v2.4.0)"
+          TITLE="آخرین بسته‌های آماده نصب در cPanel (ساخت خودکار v2.5.1)"
           NOTES="فایل‌های تست‌شده \`cpanel-public.zip\` و \`cpanel-private.zip\` به‌صورت خودکار از شاخه اصلی ساخته شده‌اند. همچنین این فایل‌ها مستقیماً داخل پوشه \`cpanel-release/\` مخزن نیز قرار دارند."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" \
